@@ -21,7 +21,7 @@ for R in "$REGION" us-west-2 eu-west-1; do
     && aws s3api delete-bucket --bucket "$B-$R" --region "$R" >/dev/null 2>&1
 done
 try "Transcribe (list jobs)"           aws transcribe list-transcription-jobs --max-results 1 --region "$REGION"
-try "Transcribe streaming region check" aws transcribe list-vocabularies --max-results 1 --region "$REGION"
+try "Transcribe (list vocabularies)"     aws transcribe list-vocabularies --max-results 1 --region "$REGION"
 try "CloudFormation (list stacks)"     aws cloudformation list-stacks --max-items 1 --region "$REGION"
 R_NAME="transcribe-poc-check-$RANDOM"
 try "IAM create role" aws iam create-role --role-name "$R_NAME" \
