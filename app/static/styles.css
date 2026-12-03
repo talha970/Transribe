@@ -34,7 +34,7 @@ select, input[type=number] { font: inherit; padding: 5px 8px; border: 1px solid 
 select { width: 100%; }
 .row select { width: auto; }
 input.tiny { width: 58px; padding: 1px 4px; }
-#maxSpeakers { width: 70px; }
+#maxSpeakers { width: auto; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; background: #eef2ff; color: #3730a3; border-radius: 99px; padding: 2px 9px; font-size: 12px; }
 .chip button { border: 0; background: none; cursor: pointer; color: inherit; padding: 0; font-size: 14px; line-height: 1; }

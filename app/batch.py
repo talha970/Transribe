@@ -40,7 +40,10 @@ def build_request(job_name: str, media_uri: str, opts: dict) -> dict:
     settings: dict = {}
     if opts.get("speaker_labels"):
         settings["ShowSpeakerLabels"] = True
-        settings["MaxSpeakerLabels"] = max(2, min(30, int(opts.get("max_speakers") or 2)))
+        # AWS needs an upper bound; it detects the actual count up to it. "auto" = AWS's maximum (30).
+        requested = opts.get("max_speakers")
+        limit = 30 if requested in (None, "", "auto") else int(requested)
+        settings["MaxSpeakerLabels"] = max(2, min(30, limit))
     if settings:
         req["Settings"] = settings
 

@@ -50,7 +50,7 @@ function options() {
     language: $('#language').value,
     language_options: state.candidates,
     speaker_labels: $('#speakers').checked,
-    max_speakers: +$('#maxSpeakers').value || 2,
+    max_speakers: $('#maxSpeakers').value === 'auto' ? 'auto' : +$('#maxSpeakers').value,
     pii: $('#pii').value,
     pii_types: piiTypes,
   };
@@ -247,7 +247,7 @@ function renderHistory() {
       : `<tr><td colspan="${HCOLS.length}" class="muted">Runs you make will be listed here so you can compare them.</td></tr>`) + '</tbody>';
 }
 function optionsSummary(o) {
-  return [o.speaker_labels ? 'speakers' : '', o.pii !== 'off' ? `PII ${o.pii}` : ''].filter(Boolean).join(', ') || '–';
+  return [o.speaker_labels ? `speakers (${o.max_speakers === 'auto' ? 'auto' : 'max ' + o.max_speakers})` : '', o.pii !== 'off' ? `PII ${o.pii}` : ''].filter(Boolean).join(', ') || '–';
 }
 function langSummary(o, detected) {
   if (o.language_mode === 'manual') return o.language;
