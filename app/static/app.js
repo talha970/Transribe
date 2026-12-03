@@ -49,7 +49,7 @@ function options() {
     language_mode: document.querySelector('input[name=langMode]:checked').value,
     language: $('#language').value,
     language_options: state.candidates,
-    speaker_labels: $('#speakers').checked,
+    speaker_labels: $('#speakers').checked && !(state.mode === 'batch' && $('#maxSpeakers').value === '1'),
     max_speakers: $('#maxSpeakers').value === 'auto' ? 'auto' : +$('#maxSpeakers').value,
     pii: $('#pii').value,
     pii_types: piiTypes,
@@ -197,8 +197,18 @@ function renderLangInfo() {
   else if (r.language) parts.push(`Language: <b>${esc(langName(r.language))}</b> (${esc(r.language)})` +
     (r.language_confidence != null ? ` · detection confidence ${(r.language_confidence * 100).toFixed(0)}%` : '') +
     (r.languageSource ? ` · ${r.languageSource}` : ''));
-  const spk = new Set((r.original?.segments || []).map((s) => s.speaker).filter(Boolean));
-  if (spk.size) parts.push(`${spk.size} speaker${spk.size > 1 ? 's' : ''} detected`);
+  // talk time per speaker, so a wrongly split speaker (only a few seconds) is easy to spot
+  const talk = {};
+  (r.original?.segments || []).forEach((s) => {
+    if (!s.speaker || s.partial) return;
+    talk[s.speaker] = (talk[s.speaker] || 0) + Math.max(0, (s.end ?? 0) - (s.start ?? 0));
+  });
+  const spk = Object.keys(talk).sort();
+  if (spk.length) {
+    const total = Object.values(talk).reduce((a, b) => a + b, 0) || 1;
+    parts.push(`${spk.length} speaker${spk.length > 1 ? 's' : ''} detected` + (spk.length > 1
+      ? ' (' + spk.map((k) => `${speakerName(k)}: ${fmtS(talk[k])}, ${Math.round((talk[k] / total) * 100)}%`).join(' · ') + ')' : ''));
+  }
   const pii = (r.redacted || r.original)?.segments.flatMap((s) => s.words).filter((w) => w.pii && !w.punct).length;
   if (pii) parts.push(`${pii} PII word${pii > 1 ? 's' : ''} found`);
   $('#langInfo').innerHTML = parts.join(' · ');
