@@ -105,9 +105,9 @@ temporary link AWS returns, so no output bucket is needed.
 ## Product languages
 
 Auto-detect starts with the product's languages (`PRODUCT_LANGUAGES` in
-`app/languages.py`): French, German, Italian, Czech, Hungarian, Dutch, Swedish,
-Slovak, Spanish (Spain), Polish, Danish, Finnish, Portuguese (Portugal). Canadian
-French is in the list but not pre-selected, because AWS allows only one variant
+`app/languages.py`): English (UK), French, German, Italian, Czech, Hungarian, Dutch, Swedish,
+Slovak, Spanish (Spain), Polish, Danish, Finnish, Portuguese (Portugal). US English and Canadian
+French are in the list but not pre-selected, because AWS allows only one variant
 of a language per auto-detect run. *Check which languages AWS supports* asks AWS
 directly whether each one works in batch and streaming (about a minute, ~$0.10).
 
