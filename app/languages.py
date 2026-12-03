@@ -64,7 +64,7 @@ LANGUAGES = [
 # Languages the product needs. First of each language is the default for auto-detect
 # (AWS allows only one variant per language in a single auto-detect request).
 PRODUCT_LANGUAGES = [
-    "en-GB", "en-US", "fr-FR", "fr-CA", "de-DE", "it-IT", "cs-CZ", "hu-HU", "nl-NL", "sv-SE",
+    "en-US", "en-GB", "fr-FR", "fr-CA", "de-DE", "it-IT", "cs-CZ", "hu-HU", "nl-NL", "sv-SE",
     "sk-SK", "es-ES", "pl-PL", "da-DK", "fi-FI", "pt-PT",
 ]
 
