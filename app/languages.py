@@ -35,6 +35,7 @@ LANGUAGES = [
     ("tr-TR", "Turkish", True),
     ("el-GR", "Greek", True),
     ("cs-CZ", "Czech", True),
+    ("sk-SK", "Slovak", True),
     ("ro-RO", "Romanian", True),
     ("hu-HU", "Hungarian", True),
     ("he-IL", "Hebrew", True),
@@ -58,6 +59,13 @@ LANGUAGES = [
     ("tl-PH", "Tagalog", True),
     ("sw-KE", "Swahili (Kenya)", True),
     ("af-ZA", "Afrikaans", True),
+]
+
+# Languages the product needs. First of each language is the default for auto-detect
+# (AWS allows only one variant per language in a single auto-detect request).
+PRODUCT_LANGUAGES = [
+    "fr-FR", "fr-CA", "de-DE", "it-IT", "cs-CZ", "hu-HU", "nl-NL", "sv-SE",
+    "sk-SK", "es-ES", "pl-PL", "da-DK", "fi-FI", "pt-PT",
 ]
 
 # PII entity types Amazon Transcribe can identify/redact.

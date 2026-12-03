@@ -12,7 +12,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, W
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, batch, config, languages, streaming
+from . import auth, batch, config, langcheck, languages, streaming
 
 app = FastAPI(title="Amazon Transcribe POC")
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
@@ -48,7 +48,14 @@ def get_config():
         "bucket_configured": bool(config.S3_BUCKET),
         "languages": languages.as_json(),
         "pii_types": languages.PII_TYPES,
+        "product_languages": languages.PRODUCT_LANGUAGES,
     }
+
+
+@app.post("/api/check-languages")
+async def check_languages():
+    """Ask AWS which product languages work in batch and streaming (costs ~$0.10)."""
+    return await langcheck.check(languages.PRODUCT_LANGUAGES)
 
 
 @app.post("/api/batch")

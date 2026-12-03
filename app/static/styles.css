@@ -90,3 +90,8 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th { color: var(--muted); font-weight: 600; font-size: 12px; }
 td.num { font-variant-numeric: tabular-nums; }
+button.link { border: 0; background: none; padding: 2px 0; color: var(--accent); font-size: 12px; cursor: pointer; }
+button.link:hover { text-decoration: underline; }
+.linkrow { margin: 4px 0; }
+.langcheck .ok { color: var(--ok); font-weight: 600; }
+.langcheck .bad { color: var(--warn); font-weight: 600; cursor: help; }

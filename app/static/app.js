@@ -13,7 +13,7 @@ const state = {
   ws: null,
   mic: null,
   timer: null,
-  candidates: ['en-US', 'es-US'],
+  candidates: [],
   piiTypes: new Set(),
 };
 
@@ -91,10 +91,28 @@ function renderCandidates() {
 }
 
 function renderLanguageSelect() {
-  const cur = $('#language').value || 'en-US';
+  const product = state.cfg.product_languages;
+  const cur = $('#language').value || product[0];
   const langs = state.cfg.languages.filter((l) => state.mode === 'batch' || l.streaming);
-  $('#language').innerHTML = langs.map((l) => `<option value="${l.code}">${esc(l.name)} (${l.code})</option>`).join('');
-  $('#language').value = langs.some((l) => l.code === cur) ? cur : 'en-US';
+  const opt = (l) => `<option value="${l.code}">${esc(l.name)} (${l.code})</option>`;
+  $('#language').innerHTML =
+    `<optgroup label="Product languages">${product.map((c) => langs.find((l) => l.code === c)).filter(Boolean).map(opt).join('')}</optgroup>` +
+    `<optgroup label="Other languages">${langs.filter((l) => !product.includes(l.code)).map(opt).join('')}</optgroup>`;
+  $('#language').value = langs.some((l) => l.code === cur) ? cur : product[0];
+}
+
+// AWS allows only one variant per language (e.g. fr-FR or fr-CA) in one auto-detect request.
+function dialectConflict(codes) {
+  const seen = {};
+  for (const c of codes) {
+    const base = c.split('-')[0];
+    if (seen[base]) return `AWS auto-detect accepts only one variant of a language per run: remove ${langName(seen[base])} or ${langName(c)}.`;
+    seen[base] = c;
+  }
+  return null;
+}
+function defaultCandidates() {
+  return state.cfg.product_languages.filter((c, i, all) => all.findIndex((x) => x.split('-')[0] === c.split('-')[0]) === i);
 }
 
 function setMode(mode) {
@@ -313,6 +331,7 @@ const BATCH_STAGES = [['uploading', 'Upload to S3'], ['submitted', 'Queued at AW
 
 async function runBatch() {
   if (!state.file) return showError('Choose an audio file first.');
+  if (options().language_mode !== 'manual' && dialectConflict(state.candidates)) return showError(dialectConflict(state.candidates));
   const opts = options();
   const t0 = performance.now();
   state.result = null; state.view = 'original';
@@ -426,6 +445,7 @@ async function runStream() {
   const source = document.querySelector('input[name=source]:checked').value;
   if (source === 'file' && !state.file) return showError('Choose an audio file first.');
   const opts = options();
+  if (opts.language_mode !== 'manual' && dialectConflict(opts.language_options)) return showError(dialectConflict(opts.language_options));
   if (opts.language_mode !== 'manual' && opts.language_options.length < 2) {
     return showError('Streaming auto-detect needs at least 2 candidate languages (an AWS requirement). Add them under Language.');
   }
@@ -553,9 +573,46 @@ async function startMic() {
   };
 }
 
+// ---------- language support check ----------
+async function runLanguageCheck() {
+  if (state.running) return;
+  if (!state.cfg.mock && !confirm('This asks AWS to try each product language in batch and streaming. It takes about a minute and costs roughly $0.10 (AWS bills a 15-second minimum per batch test). Run it?')) return;
+  showError('');
+  const t0 = performance.now();
+  setRunning(true);
+  $('#statusTitle').textContent = 'Language support check';
+  setStages([{ label: 'Asking AWS…', cls: 'active' }]);
+  setMetrics([]);
+  startClock(t0);
+  try {
+    const res = await fetch('/api/check-languages', { method: 'POST' });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+    const r = await res.json();
+    const cell = ([ok, msg]) => ok ? `<span class="ok">✓ Works</span>` : `<span class="bad" title="${esc(msg)}">✗ ${esc(msg.split(':')[0] || 'Failed')}</span>`;
+    const rows = Object.entries(r.languages).map(([code, v]) =>
+      `<tr><td>${esc(langName(code))}</td><td>${esc(code)}</td><td>${cell(v.batch)}</td><td>${cell(v.streaming)}</td></tr>`).join('');
+    const autoLangs = r.options_used_for_auto_detect.join(', ');
+    $('#transcript').innerHTML =
+      `<table class="langcheck"><thead><tr><th>Language</th><th>Code</th><th>Batch</th><th>Streaming</th></tr></thead><tbody>${rows}` +
+      `<tr><td colspan="2"><b>Auto-detect across all of them</b></td><td>${cell(r.batch_auto_detect)}</td><td>${cell(r.streaming_auto_detect)}</td></tr></tbody></table>` +
+      `<p class="muted">Auto-detect used: ${esc(autoLangs)}. Hover a ✗ for AWS's full message.${r.mock ? ' <b>Demo mode – AWS was not called.</b>' : ''}</p>`;
+    $('#langInfo').textContent = '';
+    setStages([{ label: 'Done', cls: 'done', t: (performance.now() - t0) / 1000 }]);
+  } catch (e) {
+    setStages([{ label: 'Failed', cls: 'failed' }]);
+    showError(String(e.message || e));
+  } finally {
+    stopClock();
+    setRunning(false);
+  }
+}
+
 // ---------- wiring ----------
 async function init() {
   state.cfg = await (await fetch('/api/config')).json();
+  state.candidates = defaultCandidates();
+  $('#candReset').addEventListener('click', () => { state.candidates = defaultCandidates(); renderCandidates(); });
+  $('#langCheckBtn').addEventListener('click', runLanguageCheck);
   const b = $('#envBadge');
   b.textContent = state.cfg.mock ? 'DEMO MODE – fake transcripts, AWS not called' : `AWS region: ${state.cfg.region}`;
   b.classList.toggle('mock', state.cfg.mock);

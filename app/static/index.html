@@ -52,6 +52,7 @@
         <label><input type="radio" name="langMode" value="auto_multi"> Auto (mixed languages)</label>
         <label><input type="radio" name="langMode" value="manual"> Choose</label>
       </div>
+      <div class="linkrow"><button type="button" id="langCheckBtn" class="link">Check which languages AWS supports →</button></div>
       <div id="manualLang" class="row hidden">
         <select id="language"></select>
       </div>
@@ -59,6 +60,7 @@
         <label class="lbl">Candidate languages <span id="candHint" class="muted"></span></label>
         <div class="chips" id="candChips"></div>
         <select id="candAdd"><option value="">+ Add a language…</option></select>
+        <div class="linkrow"><button type="button" id="candReset" class="link">Reset to product languages</button></div>
       </div>
     </section>
 

@@ -102,6 +102,15 @@ temporary link AWS returns, so no output bucket is needed.
 - *Wrap-up after audio ends* — last audio sent → last final text.
 - At 2×/4× the latency is measured against the sped-up clock. Use **1×** for numbers that match a live call. AWS may throttle streams sent faster than real time.
 
+## Product languages
+
+Auto-detect starts with the product's languages (`PRODUCT_LANGUAGES` in
+`app/languages.py`): French, German, Italian, Czech, Hungarian, Dutch, Swedish,
+Slovak, Spanish (Spain), Polish, Danish, Finnish, Portuguese (Portugal). Canadian
+French is in the list but not pre-selected, because AWS allows only one variant
+of a language per auto-detect run. *Check which languages AWS supports* asks AWS
+directly whether each one works in batch and streaming (about a minute, ~$0.10).
+
 ## Things worth knowing when judging the results
 
 - Not every feature works with every language or combination; e.g. PII
