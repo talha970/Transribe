@@ -108,6 +108,11 @@ temporary link AWS returns, so no output bucket is needed.
   redaction is limited to certain languages, and streaming has a smaller language
   list than batch. AWS's error message is shown in the UI when a combination
   isn't allowed. The language list lives in `app/languages.py`.
+- Speaker labels: AWS can split one person into two (its minimum speaker cap is 2).
+  The app merges a "speaker" with under 15 s of talk time and under 10% of the
+  speech into the person around it, as a product would. Untick *Merge likely
+  mis-split speakers* to see AWS's raw output; the history's Speakers column shows
+  e.g. `2 → 1` when a merge happened.
 - Average word confidence is AWS's own score — a useful signal, but not the same
   as accuracy. For an accuracy number, compare against a human transcript (WER).
 - Batch speed varies with file length and AWS load; run a few files of

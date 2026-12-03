@@ -49,7 +49,7 @@ function options() {
     language_mode: document.querySelector('input[name=langMode]:checked').value,
     language: $('#language').value,
     language_options: state.candidates,
-    speaker_labels: $('#speakers').checked && !(state.mode === 'batch' && $('#maxSpeakers').value === '1'),
+    speaker_labels: $('#speakers').checked,
     max_speakers: $('#maxSpeakers').value === 'auto' ? 'auto' : +$('#maxSpeakers').value,
     pii: $('#pii').value,
     pii_types: piiTypes,
@@ -168,9 +168,52 @@ function segmentHtml(seg, extra = '') {
     `<div class="text">${wordsHtml(seg.words || [])}${lang}${lat}${extra}</div>`;
 }
 
+// Product-style cleanup of AWS speaker labels: a "speaker" with very little talk time is
+// almost always one real person split in two, so its lines go to the neighbouring speaker.
+const MERGE_MAX_SECONDS = 15;   // merge only speakers with less than this much talk time…
+const MERGE_MAX_SHARE = 0.10;   // …and less than this share of all speech
+function talkTime(segments) {
+  const talk = {};
+  segments.forEach((s) => {
+    if (!s.speaker || s.partial) return;
+    talk[s.speaker] = (talk[s.speaker] || 0) + Math.max(0, (s.end ?? 0) - (s.start ?? 0));
+  });
+  return talk;
+}
+function cleanSpeakers(tr) {
+  const talk = talkTime(tr.segments);
+  const total = Object.values(talk).reduce((a, b) => a + b, 0);
+  const minor = new Set(Object.keys(talk).filter((k) => talk[k] < MERGE_MAX_SECONDS && talk[k] / (total || 1) < MERGE_MAX_SHARE));
+  if (!minor.size || minor.size === Object.keys(talk).length) return { ...tr, merged: [] };
+  const segs = tr.segments.map((x) => ({ ...x }));
+  segs.forEach((x, i) => {
+    if (!minor.has(x.speaker)) return;
+    let j = i - 1; while (j >= 0 && (minor.has(segs[j].speaker) || !segs[j].speaker)) j--;
+    let k = i + 1; while (k < segs.length && (minor.has(segs[k].speaker) || !segs[k].speaker)) k++;
+    const prev = j >= 0 ? segs[j].speaker : null, next = k < segs.length ? segs[k].speaker : null;
+    x.speaker = prev || next || x.speaker;
+  });
+  // join consecutive lines from the same speaker
+  const out = [];
+  segs.forEach((x) => {
+    const last = out[out.length - 1];
+    if (last && last.speaker === x.speaker && x.speaker && !x.partial && !last.partial && last.language === x.language) {
+      last.words = [...last.words, ...x.words];
+      last.end = x.end ?? last.end;
+    } else out.push({ ...x, words: [...x.words] });
+  });
+  return { ...tr, segments: out, merged: [...minor].map((k) => ({ speaker: k, seconds: talk[k] })) };
+}
+
 function currentTranscript() {
   if (!state.result) return null;
-  return state.view === 'redacted' && state.result.redacted ? state.result.redacted : state.result.original;
+  const tr = state.view === 'redacted' && state.result.redacted ? state.result.redacted : state.result.original;
+  return $('#mergeSpk').checked && !(state.mode === 'stream' && state.running) ? cleanSpeakers(tr) : tr;
+}
+function speakerSummary(r) {
+  const raw = Object.keys(talkTime(r.original?.segments || [])).length;
+  const merged = $('#mergeSpk').checked && r.original ? cleanSpeakers(r.original).merged.length : 0;
+  return raw ? (merged ? `${raw} → ${raw - merged}` : String(raw)) : '–';
 }
 
 function renderTranscript() {
@@ -198,16 +241,17 @@ function renderLangInfo() {
     (r.language_confidence != null ? ` · detection confidence ${(r.language_confidence * 100).toFixed(0)}%` : '') +
     (r.languageSource ? ` · ${r.languageSource}` : ''));
   // talk time per speaker, so a wrongly split speaker (only a few seconds) is easy to spot
-  const talk = {};
-  (r.original?.segments || []).forEach((s) => {
-    if (!s.speaker || s.partial) return;
-    talk[s.speaker] = (talk[s.speaker] || 0) + Math.max(0, (s.end ?? 0) - (s.start ?? 0));
-  });
+  const shown = currentTranscript() || r.original;
+  const talk = talkTime(shown?.segments || []);
   const spk = Object.keys(talk).sort();
   if (spk.length) {
     const total = Object.values(talk).reduce((a, b) => a + b, 0) || 1;
     parts.push(`${spk.length} speaker${spk.length > 1 ? 's' : ''} detected` + (spk.length > 1
       ? ' (' + spk.map((k) => `${speakerName(k)}: ${fmtS(talk[k])}, ${Math.round((talk[k] / total) * 100)}%`).join(' · ') + ')' : ''));
+  }
+  if (shown?.merged?.length) {
+    parts.push(`AWS found ${spk.length + shown.merged.length}; merged ` +
+      shown.merged.map((m) => `${speakerName(m.speaker)} (${fmtS(m.seconds)})`).join(', ') + ' as a likely mis-split');
   }
   const pii = (r.redacted || r.original)?.segments.flatMap((s) => s.words).filter((w) => w.pii && !w.punct).length;
   if (pii) parts.push(`${pii} PII word${pii > 1 ? 's' : ''} found`);
@@ -246,7 +290,7 @@ function addHistory(row) {
   renderHistory();
 }
 const HCOLS = [
-  ['when', 'When'], ['mode', 'Mode'], ['file', 'Audio'], ['language', 'Language'], ['options', 'Options'],
+  ['when', 'When'], ['mode', 'Mode'], ['file', 'Audio'], ['language', 'Language'], ['options', 'Options'], ['speakers', 'Speakers'],
   ['audio_s', 'Audio length'], ['total_s', 'Total time'], ['aws_s', 'AWS processing'], ['speed', 'Speed'],
   ['latency', 'Final latency avg / p90'], ['first_text_s', 'First text'], ['confidence', 'Avg confidence'], ['status', 'Status'],
 ];
@@ -326,7 +370,7 @@ async function runBatch() {
       when: new Date().toLocaleString(), mode: 'Batch', file: state.file.name,
       language: langSummary(opts, state.result.language), options: optionsSummary(opts), audio_s: fmtS(dur),
       total_s: fmtS(total), aws_s: fmtS(t.service_total_s), speed: speed ? `${speed.toFixed(1)}×` : '–',
-      confidence: conf.avg != null ? (conf.avg * 100).toFixed(1) + '%' : '–', status: 'OK',
+      confidence: conf.avg != null ? (conf.avg * 100).toFixed(1) + '%' : '–', status: 'OK', speakers: speakerSummary(state.result),
     });
   } catch (e) {
     stopClock();
@@ -468,8 +512,10 @@ async function runStream() {
       latency: m.final_latency_avg_s != null ? `${fmtS(m.final_latency_avg_s)} / ${fmtS(m.final_latency_p90_s)}` : '–',
       first_text_s: fmtS(m.time_to_first_partial_s),
       confidence: conf.avg != null ? (conf.avg * 100).toFixed(1) + '%' : '–', status: failed ? 'Failed' : done ? 'OK' : 'Interrupted',
+      speakers: speakerSummary(state.result),
     });
     setRunning(false);
+    if (streamSegs.length) { renderTranscript(); renderLangInfo(); }
   };
 }
 
@@ -517,6 +563,7 @@ async function init() {
 
   $$('.tab').forEach((t) => t.addEventListener('click', () => setMode(t.dataset.mode)));
   $$('input[name=langMode], input[name=source], #speakers, #pii, #piiAll, #showTs, #showLowConf').forEach((el) => el.addEventListener('change', refreshSettingsUi));
+  $('#mergeSpk').addEventListener('change', () => { if (state.result && !state.running) { renderTranscript(); renderLangInfo(); } });
   $('#confThreshold').addEventListener('input', () => state.result && (state.mode === 'batch' ? renderTranscript() : streamSegs.forEach(upsertSegment)));
   $('#candAdd').addEventListener('change', (e) => { if (e.target.value) { state.candidates.push(e.target.value); renderCandidates(); } });
   $('#candChips').addEventListener('click', (e) => {

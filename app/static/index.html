@@ -70,7 +70,6 @@
         <label for="maxSpeakers">Number of speakers</label>
         <select id="maxSpeakers">
           <option value="auto" selected>Auto-detect</option>
-          <option value="1">Just 1 (no labels)</option>
           <option value="2">Up to 2</option>
           <option value="3">Up to 3</option>
           <option value="4">Up to 4</option>
@@ -100,6 +99,7 @@
     <section>
       <h3>Display</h3>
       <label class="check"><input type="checkbox" id="showTs" checked> Show timestamps</label>
+      <label class="check" title="A speaker with under 15 s of talk time and under 10% of the speech is merged into the person speaking around it. Untick to see AWS's raw output."><input type="checkbox" id="mergeSpk" checked> Merge likely mis-split speakers</label>
       <label class="check"><input type="checkbox" id="showLowConf" checked> Underline low-confidence words (&lt; <input type="number" id="confThreshold" value="0.7" step="0.05" min="0" max="1" class="tiny">)</label>
     </section>
 
