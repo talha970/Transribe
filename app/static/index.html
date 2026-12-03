@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amazon Transcribe POC</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Amazon Transcribe feasibility</h1>
+    <p class="sub">Upload audio, get a transcript back, and see how long it took.</p>
+  </div>
+  <div id="envBadge" class="badge">…</div>
+</header>
+
+<main>
+  <aside class="panel settings">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-mode="batch" role="tab">Batch</button>
+      <button class="tab" data-mode="stream" role="tab">Streaming</button>
+    </div>
+    <p class="hint" id="modeHint"></p>
+
+    <!-- Source -->
+    <section>
+      <h3>Audio</h3>
+      <div id="streamSource" class="seg hidden">
+        <label><input type="radio" name="source" value="file" checked> Upload a file</label>
+        <label><input type="radio" name="source" value="mic"> Microphone</label>
+      </div>
+      <label id="dropZone" class="drop">
+        <input type="file" id="fileInput" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.amr">
+        <span id="dropText"><b>Choose an audio file</b> or drop it here<br><small>MP3, MP4/M4A, WAV, FLAC, OGG, WebM, AMR</small></span>
+      </label>
+      <div id="paceRow" class="row hidden">
+        <label for="pace">Send speed</label>
+        <select id="pace">
+          <option value="1">1× (real time, like a live call)</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Language -->
+    <section>
+      <h3>Language</h3>
+      <div class="seg" id="langMode">
+        <label><input type="radio" name="langMode" value="auto" checked> Auto-detect</label>
+        <label><input type="radio" name="langMode" value="auto_multi"> Auto (mixed languages)</label>
+        <label><input type="radio" name="langMode" value="manual"> Choose</label>
+      </div>
+      <div id="manualLang" class="row hidden">
+        <select id="language"></select>
+      </div>
+      <div id="candidates">
+        <label class="lbl">Candidate languages <span id="candHint" class="muted"></span></label>
+        <div class="chips" id="candChips"></div>
+        <select id="candAdd"><option value="">+ Add a language…</option></select>
+      </div>
+    </section>
+
+    <!-- Labels -->
+    <section>
+      <h3>Speaker labels</h3>
+      <label class="check"><input type="checkbox" id="speakers" checked> Label who is speaking</label>
+      <div class="row" id="maxSpkRow">
+        <label for="maxSpeakers">Max speakers</label>
+        <input type="number" id="maxSpeakers" min="2" max="30" value="2">
+      </div>
+    </section>
+
+    <!-- PII -->
+    <section>
+      <h3>PII (personal information)</h3>
+      <select id="pii">
+        <option value="off">Off</option>
+        <option value="identify" data-stream-only>Identify (highlight only)</option>
+        <option value="redact">Redact</option>
+      </select>
+      <div id="piiTypesWrap" class="hidden">
+        <label class="check"><input type="checkbox" id="piiAll" checked> All PII types</label>
+        <div class="chips" id="piiTypes"></div>
+      </div>
+    </section>
+
+    <!-- Display -->
+    <section>
+      <h3>Display</h3>
+      <label class="check"><input type="checkbox" id="showTs" checked> Show timestamps</label>
+      <label class="check"><input type="checkbox" id="showLowConf" checked> Underline low-confidence words (&lt; <input type="number" id="confThreshold" value="0.7" step="0.05" min="0" max="1" class="tiny">)</label>
+    </section>
+
+    <div class="actions">
+      <button id="runBtn" class="primary">Transcribe</button>
+      <button id="stopBtn" class="hidden">Stop</button>
+    </div>
+    <p id="error" class="error hidden"></p>
+  </aside>
+
+  <section class="results">
+    <div class="panel" id="statusPanel">
+      <div class="status-head">
+        <h2 id="statusTitle">No run yet</h2>
+        <span id="clock" class="clock"></span>
+      </div>
+      <ol id="stages" class="stages"></ol>
+      <div id="metrics" class="metrics"></div>
+      <audio id="player" controls class="hidden"></audio>
+    </div>
+
+    <div class="panel">
+      <div class="transcript-head">
+        <h2>Transcript</h2>
+        <div class="tools">
+          <div id="viewToggle" class="seg small hidden">
+            <label><input type="radio" name="view" value="original" checked> Original</label>
+            <label><input type="radio" name="view" value="redacted"> Redacted</label>
+          </div>
+          <button id="dlTxt" class="small" disabled>TXT</button>
+          <button id="dlSrt" class="small" disabled>SRT</button>
+          <button id="dlJson" class="small" disabled>JSON</button>
+        </div>
+      </div>
+      <div id="langInfo" class="lang-info"></div>
+      <div id="transcript" class="transcript"><p class="muted">The transcript will appear here.</p></div>
+    </div>
+
+    <div class="panel">
+      <div class="transcript-head">
+        <h2>Run history <small class="muted">(kept in this browser)</small></h2>
+        <div class="tools">
+          <button id="dlCsv" class="small">Export CSV</button>
+          <button id="clearHist" class="small">Clear</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="history"></table></div>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
