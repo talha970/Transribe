@@ -26,3 +26,5 @@ MOCK = os.environ.get("TRANSCRIBE_MOCK", "0") == "1"
 DATA_DIR = pathlib.Path(os.environ.get("DATA_DIR", pathlib.Path(__file__).resolve().parent.parent / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "500"))
+# If set, the app asks for this password before anything else (use it when hosted).
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")

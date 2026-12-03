@@ -1,0 +1,144 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Amazon Transcribe POC - one small EC2 server with HTTPS (Caddy + sslip.io), an S3 bucket for audio, and Transcribe permissions.
+
+Parameters:
+  CodeBucket:
+    Type: String
+  CodeKey:
+    Type: String
+  AppPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 6
+    AllowedPattern: "[^\\n'\"\\\\]+"
+    ConstraintDescription: At least 6 characters, no quotes, backslashes or newlines.
+  InstanceType:
+    Type: String
+    Default: t3.small
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  AudioBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-uploads
+            Status: Enabled
+            ExpirationInDays: 1
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: transcribe-poc
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - transcribe:StartTranscriptionJob
+                  - transcribe:GetTranscriptionJob
+                  - transcribe:StartStreamTranscription
+                  - transcribe:StartStreamTranscriptionWebSocket
+                Resource: "*"
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:DeleteObject]
+                Resource: !Sub "${AudioBucket.Arn}/*"
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "arn:aws:s3:::${CodeBucket}/*"
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Role]
+
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Transcribe POC - HTTP/HTTPS only
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+
+  PublicIp:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+
+  Server:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      SecurityGroupIds: [!GetAtt WebSecurityGroup.GroupId]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 20, VolumeType: gp3 }
+      Tags:
+        - { Key: Name, Value: !Ref AWS::StackName }
+      # Multipart user data so the script re-runs on every boot (redeploys stop/start the server).
+      UserData:
+        Fn::Base64: !Sub |
+          Content-Type: multipart/mixed; boundary="//"
+          MIME-Version: 1.0
+
+          --//
+          Content-Type: text/cloud-config; charset="us-ascii"
+
+          #cloud-config
+          cloud_final_modules:
+          - [scripts-user, always]
+
+          --//
+          Content-Type: text/x-shellscript; charset="us-ascii"
+
+          #!/bin/bash
+          set -euxo pipefail
+          dnf install -y docker
+          systemctl enable --now docker
+          mkdir -p /opt/transcribe-poc && cd /opt/transcribe-poc
+          aws s3 cp "s3://${CodeBucket}/${CodeKey}" app.tgz
+          rm -rf src && mkdir src && tar xzf app.tgz -C src
+          docker build -t transcribe-poc src
+          cat > app.env <<'ENVEOF'
+          AWS_REGION=${AWS::Region}
+          TRANSCRIBE_S3_BUCKET=${AudioBucket}
+          APP_PASSWORD=${AppPassword}
+          ENVEOF
+          chmod 600 app.env
+          docker rm -f app caddy || true
+          docker run -d --name app --restart always --network host --env-file app.env -v /opt/transcribe-poc/data:/srv/data transcribe-poc
+          docker run -d --name caddy --restart always --network host -v caddy_data:/data caddy:2 \
+            caddy reverse-proxy --from "${PublicIp}.sslip.io" --to localhost:8000
+          --//--
+
+  IpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt PublicIp.AllocationId
+      InstanceId: !Ref Server
+
+Outputs:
+  Url:
+    Description: Link to give the PM (HTTPS certificate can take a minute or two after first boot)
+    Value: !Sub "https://${PublicIp}.sslip.io"
+  AudioBucket:
+    Value: !Ref AudioBucket

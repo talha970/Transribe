@@ -12,12 +12,15 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, W
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import batch, config, languages, streaming
+from . import auth, batch, config, languages, streaming
 
 app = FastAPI(title="Amazon Transcribe POC")
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
 UPLOADS = config.DATA_DIR / "uploads"
 UPLOADS.mkdir(parents=True, exist_ok=True)
+app.middleware("http")(auth.middleware)
+app.get("/login")(lambda: auth.login_page())
+app.post("/login")(auth.login)
 
 
 def _save_upload(file: UploadFile) -> tuple[str, int]:
@@ -76,6 +79,9 @@ def stream_upload(file: UploadFile = File(...)):
 
 @app.websocket("/ws/stream")
 async def ws_stream(ws: WebSocket):
+    if not auth.is_authed(ws.cookies):
+        await ws.close(code=4401)
+        return
     await ws.accept()
     try:
         start = await ws.receive_json()

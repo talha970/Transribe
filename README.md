@@ -20,7 +20,25 @@ talk into the mic), get a transcript back, and see exactly how long it took.
 Also: download TXT / SRT / JSON, and a **run history** table (saved in the
 browser) with CSV export, so several files and settings can be compared.
 
-## Run it
+## Give someone a link (hosted on AWS)
+
+One command puts the app on a small EC2 server in your AWS account with HTTPS
+and a password, and prints the link:
+
+```bash
+APP_PASSWORD='pick-a-password' AWS_REGION=us-east-1 ./deploy/deploy.sh
+# ... Ready. Send your PM:  https://1.2.3.4.sslip.io
+```
+
+- Needs the AWS CLI logged in as someone allowed to create CloudFormation stacks,
+  EC2, IAM roles and S3 buckets.
+- Creates: one `t3.small` server (~$15/month), a fixed IP, an S3 bucket for audio
+  (files auto-delete after a day), and a role with only the Transcribe/S3 access it needs.
+  Transcribe itself is billed per minute of audio.
+- HTTPS comes from Let's Encrypt on a free `sslip.io` hostname, so no domain is needed.
+- Run the same command again to ship code changes. Delete everything with `./deploy/teardown.sh`.
+
+## Run it locally
 
 Needs Python 3.10+ and `ffmpeg` (or use Docker).
 
