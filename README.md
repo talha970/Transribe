@@ -36,7 +36,10 @@ APP_PASSWORD='pick-a-password' AWS_REGION=us-east-1 ./deploy/deploy.sh
   (files auto-delete after a day), and a role with only the Transcribe/S3 access it needs.
   Transcribe itself is billed per minute of audio.
 - HTTPS comes from Let's Encrypt on a free `sslip.io` hostname, so no domain is needed.
-- Run the same command again to ship code changes. Delete everything with `./deploy/teardown.sh`.
+- Run the same command again to ship code changes.
+- Pause when not in use: `./deploy/stop.sh` (same link when resumed with `./deploy/start.sh`;
+  about $5/month while stopped, for the disk and fixed IP).
+- Delete everything with `./deploy/teardown.sh` ($0 afterwards; a new deploy gets a new link).
 
 ## Run it locally
 
